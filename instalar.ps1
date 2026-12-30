@@ -21,7 +21,9 @@
   ninguno, se descarga el más reciente de ftp.gnu.org.
 
 .PARAMETER Plink
-  Ruta o URL de plink.exe. Por defecto, la última versión oficial de 64 bits.
+  Ruta o URL de plink.exe. Si no se indica, se usa el que haya junto a este
+  instalador y, si no hay ninguno, se descarga la última versión oficial de
+  64 bits.
 
 .PARAMETER SinAccesos
   No crear accesos directos.
@@ -59,6 +61,7 @@ $Destino = [IO.Path]::GetFullPath($Destino)
 $Marca = '.emacs-sudo-remoto'
 $NombreAcceso = 'Emacs (Sudo remoto).lnk'
 $Origen = $PSScriptRoot
+$PlinkIndicado = $PSBoundParameters.ContainsKey('Plink')
 
 # Conexiones seguras y proxy corporativo (si lo hay) con tu usuario de Windows.
 try {
@@ -183,6 +186,15 @@ function Buscar-ZipLocal([string]$Carpeta) {
     return $null
 }
 
+# plink.exe que haya junto al instalador (o "plink (1).exe"); si hay varios, el más nuevo.
+function Buscar-PlinkLocal([string]$Carpeta) {
+    $mejor = Get-ChildItem -LiteralPath $Carpeta -File -Filter 'plink*.exe' |
+        Where-Object { $_.Name -match '^plink\s*(\(\d+\))?\.exe$' } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($mejor) { return $mejor.FullName }
+    return $null
+}
+
 # Busca en un listado de sumas la que corresponde a $Nombre ("<sha256>  [*]nombre").
 function Leer-Suma([string]$Texto, [string]$Nombre) {
     foreach ($linea in ($Texto -split "`r?`n")) {
@@ -218,7 +230,7 @@ function Comprobar-Suma([string]$Archivo, $Esperada, [string]$Que) {
     $obtenida = (Get-FileHash -LiteralPath $Archivo -Algorithm SHA256).Hash.ToLower()
     if (-not $Esperada) {
         Write-Host "    AVISO: no encuentro la suma SHA-256 oficial de $Que; no se ha podido comprobar." -ForegroundColor Yellow
-        Info "SHA-256 del archivo descargado: $obtenida"
+        Info "SHA-256 del archivo: $obtenida"
     } elseif ($obtenida -ne $Esperada) {
         throw "La descarga de $Que está dañada o no es la oficial (su SHA-256 no coincide). Vuelve a intentarlo."
     } else { Info "Suma SHA-256 de ${Que}: correcta." }
@@ -369,6 +381,10 @@ try {
     # 2. plink
     Paso '3/4  plink.exe (PuTTY)'
     $plinkDestino = Join-Path $trabajo 'plink.exe'   # Se coloca cuando esté comprobado.
+    $urlPlink = $Plink
+    $plinkJunto = $null
+    if (-not $PlinkIndicado) { $plinkJunto = Buscar-PlinkLocal $Origen }
+    if ($plinkJunto) { $Plink = $plinkJunto }
     if (Es-Url $Plink) {
         Info "Descargando $Plink"
         Descargar $Plink $plinkDestino
@@ -376,10 +392,26 @@ try {
         try { $suma = Buscar-SumaPlink $Plink } catch { }
         Comprobar-Suma $plinkDestino $suma 'plink'
     }
-    else { Copy-Item -LiteralPath $Plink -Destination $plinkDestino }
+    else {
+        Info "Usando $Plink"
+        Copy-Item -LiteralPath $Plink -Destination $plinkDestino
+    }
     $cabecera = [IO.File]::ReadAllBytes($plinkDestino) | Select-Object -First 2
     if ((Get-Item $plinkDestino).Length -lt 100KB -or $cabecera[0] -ne 0x4D -or $cabecera[1] -ne 0x5A) {
+        if ($plinkJunto) { throw "$plinkJunto no es un programa válido. Bórralo para que se descargue de nuevo." }
         throw 'Lo descargado como plink.exe no es un programa válido (¿un proxy ha devuelto una página web?).'
+    }
+    if ($plinkJunto) {
+        # Puede ser una versión anterior, así que no coincidir no es un error.
+        $suma = $null
+        try { $suma = Buscar-SumaPlink $urlPlink } catch { }
+        if (-not $suma) { Comprobar-Suma $plinkDestino $null 'plink' }
+        elseif ((Get-FileHash -LiteralPath $plinkDestino -Algorithm SHA256).Hash -eq $suma) {
+            Info 'Suma SHA-256 de plink: correcta.'
+        } else {
+            Write-Host '    AVISO: este plink.exe no es la última versión oficial de 64 bits. Se usa igualmente;' -ForegroundColor Yellow
+            Write-Host '    si no sabes de dónde salió, bórralo y repite para descargar el oficial.' -ForegroundColor Yellow
+        }
     }
     Copy-Item -LiteralPath $plinkDestino -Destination (Join-Path $raiz 'bin') -Force
 

@@ -16,9 +16,14 @@ El instalador descarga GNU Emacs (versión ZIP) de ftp.gnu.org y `plink.exe` de 
 
 Para actualizar, cierra Emacs, descarga de nuevo el proyecto y ejecuta `instalar.bat`. Si ya tienes el último Emacs, no lo vuelve a descargar.
 
-### Con Emacs ya descargado
+### Sin conexión o con los archivos ya descargados
 
-Si dejas el ZIP de Emacs (por ejemplo, `emacs-31.1_1.zip`, de [ftp.gnu.org](https://ftp.gnu.org/gnu/emacs/windows/)) en la misma carpeta que `instalar.bat`, se usa ese en vez de descargarlo. Si hay varios, se usa el de versión más alta. Tiene que ser el ZIP completo: no valen los `-nodeps` ni el `-installer.exe`. `plink.exe` se descarga igualmente.
+Deja en la misma carpeta que `instalar.bat` cualquiera de estos archivos y se usará en vez de descargarlo. Con los dos, no hace falta Internet:
+
+- **El ZIP de Emacs**, de [ftp.gnu.org](https://ftp.gnu.org/gnu/emacs/windows/) (por ejemplo, `emacs-31.1_1.zip`). Tiene que ser el completo: no valen los `-nodeps` ni el `-installer.exe`. Si hay varios, se usa el de versión más alta.
+- **`plink.exe`**, de la [web de PuTTY](https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html).
+
+Si hay Internet, se comprueban sus sumas oficiales.
 
 ### Opciones
 
@@ -31,7 +36,7 @@ instalar.bat -Destino E:\EmacsSudoRemoto
 rem Sin accesos directos
 instalar.bat -SinAccesos
 
-rem Sin Internet, con archivos ya descargados
+rem Con archivos que están en otra carpeta
 instalar.bat -EmacsZip C:\descargas\emacs-31.1_1.zip -Plink C:\descargas\plink.exe
 ```
 
@@ -68,7 +73,7 @@ Haz doble clic en **`desinstalar.bat`**. Borra la carpeta y los accesos directos
 - **La conexión se queda colgada:** pulsa `Ctrl+G`, usa el menú *Sudo remoto → Desconectar* y vuelve a intentarlo.
 - **Windows no permite ejecutar scripts:** algunos equipos de empresa lo bloquean por directiva; habla con informática.
 - **El antivirus avisa** la primera vez que se ejecuta `plink.exe`: puede ocurrir con programas recién descargados.
-- **La descarga falla detrás de un proxy corporativo:** el instalador usa tus credenciales de Windows. Si aun así falla, baja los dos archivos a mano y usa `-EmacsZip` y `-Plink`.
+- **La descarga falla detrás de un proxy corporativo:** el instalador usa tus credenciales de Windows. Si aun así falla, baja los dos archivos a mano y déjalos junto a `instalar.bat`.
 
 ## Usar solo la extensión (Linux, macOS u otro Emacs)
 
