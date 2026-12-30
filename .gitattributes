@@ -1,0 +1,6 @@
+# Windows necesita CRLF en los .bat, y PowerShell 5.1 el BOM del .ps1:
+# git debe guardar y entregar estos archivos tal cual.
+*.bat -text
+*.ps1 -text
+LEEME.txt -text
+*.el text eol=lf
