@@ -26,7 +26,8 @@
   No crear accesos directos.
 
 .PARAMETER Forzar
-  Reemplazar una instalación anterior sin preguntar.
+  No preguntar nada, volver a descargar Emacs aunque ya esté al día y no
+  abrirlo al terminar.
 
 .PARAMETER Desinstalar
   Borrar la carpeta de Emacs y los accesos directos. Tus favoritos, en
@@ -83,13 +84,42 @@ function Leer-Web([string]$Url) {
     }
 }
 
+# Descarga mostrando el avance: son muchos megas y, sin él, parece colgado.
+function Bajar-Archivo([string]$Url, [string]$Archivo) {
+    $peticion = [Net.WebRequest]::Create($Url)
+    $peticion.UserAgent = 'Mozilla/5.0 PowerShell'   # ftp.gnu.org rechaza las peticiones sin él.
+    $peticion.ReadWriteTimeout = 60000
+    $respuesta = $peticion.GetResponse()
+    try {
+        $total = $respuesta.ContentLength
+        $entrada = $respuesta.GetResponseStream()
+        $salida = [IO.File]::Create($Archivo)
+        try {
+            $bloque = New-Object byte[] 1MB
+            $leido = [long]0; $mostrado = -1
+            while (($n = $entrada.Read($bloque, 0, $bloque.Length)) -gt 0) {
+                $salida.Write($bloque, 0, $n)
+                $leido += $n
+                if ($total -gt 10MB) {
+                    $parte = [int][Math]::Floor(100 * $leido / $total)
+                    if ($parte -ne $mostrado) {
+                        $mostrado = $parte
+                        Write-Host ("`r    {0,3} %  de {1:N0} MB" -f $parte, ($total / 1MB)) -NoNewline
+                    }
+                }
+            }
+        } finally { $salida.Dispose() }
+        if ($mostrado -ge 0) { Write-Host '' }
+        if ($total -gt 0 -and $leido -ne $total) { throw 'la descarga se ha cortado' }
+    } finally { $respuesta.Close() }
+}
+
 function Descargar([string]$Url, [string]$Archivo) {
     for ($i = 1; $i -le 3; $i++) {
-        try {
-            Invoke-WebRequest -Uri $Url -OutFile $Archivo -UseBasicParsing
-            return
-        } catch {
+        try { Bajar-Archivo $Url $Archivo; return }
+        catch {
             if ($i -eq 3) { throw "No se pudo descargar $Url : $($_.Exception.Message)" }
+            Write-Host ''
             Info "Reintentando ($i)..."
             Start-Sleep -Seconds (2 * $i)
         }
@@ -234,10 +264,6 @@ foreach ($f in 'lisp\sudo-remoto.el', 'lisp\site-start.el') {
 if (Test-Path -LiteralPath $Destino) {
     Exigir-Nuestra $Destino
     Exigir-EmacsCerrado $Destino
-    if (-not $Forzar -and (Test-Path -LiteralPath (Join-Path $Destino $Marca))) {
-        $r = Read-Host "Ya hay una instalación en $Destino. ¿Actualizarla? (S/N)"
-        if ($r -notmatch '^[sSyY]') { Info 'Cancelado.'; exit 1 }
-    }
 }
 
 # Se trabaja en una carpeta temporal junto al destino (mismo disco, por si es un USB).
@@ -254,9 +280,16 @@ try {
         Info "Buscando la versión más reciente en $EspejoGnu ..."
         $EmacsZip = Buscar-ZipEmacs $EspejoGnu
     }
-    if (Es-Url $EmacsZip) {
+    # Si ese Emacs ya está puesto, basta con renovar plink y la extensión.
+    $archivoMarca = Join-Path $Destino $Marca
+    $alDia = -not $Forzar -and (Es-Url $EmacsZip) -and
+        (Test-Path -LiteralPath (Join-Path (Join-Path $Destino 'bin') 'runemacs.exe')) -and
+        (Test-Path -LiteralPath $archivoMarca) -and
+        ((Get-Content -LiteralPath $archivoMarca -Raw).Trim().EndsWith(" desde $EmacsZip"))
+    if ($alDia) {
+        Info 'Ya tienes la versión más reciente: solo se actualiza lo demás.'
+    } elseif (Es-Url $EmacsZip) {
         Info "Descargando $EmacsZip"
-        Info '(son unos 90-160 MB; puede tardar varios minutos)'
         Descargar $EmacsZip $zip
         $suma = $null
         try { $suma = Buscar-SumaEmacs $EmacsZip } catch { }
@@ -265,32 +298,34 @@ try {
         Copy-Item -LiteralPath $EmacsZip -Destination $zip
     }
 
-    Paso '2/4  Descomprimiendo'
-    $extraido = Join-Path $trabajo 'extraido'
-    New-Item -ItemType Directory -Path $extraido | Out-Null
-    $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
-    if (-not $tar -and -not $EsWindows) { $tar = Get-Command tar -ErrorAction SilentlyContinue }
-    $hecho = $false
-    if ($tar) {
-        # En PowerShell 5.1, un mensaje de tar por stderr no debe abortar el script.
-        $anterior = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try { & $tar.Source -xf $zip -C $extraido 2>&1 | Out-Null; $hecho = ($LASTEXITCODE -eq 0) }
-        catch { $hecho = $false }
-        finally { $ErrorActionPreference = $anterior }
+    if ($alDia) { $raiz = $Destino }
+    else {
+        Paso '2/4  Descomprimiendo'
+        $extraido = Join-Path $trabajo 'extraido'
+        New-Item -ItemType Directory -Path $extraido | Out-Null
+        $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
+        if (-not $tar -and -not $EsWindows) { $tar = Get-Command tar -ErrorAction SilentlyContinue }
+        $hecho = $false
+        if ($tar) {
+            # En PowerShell 5.1, un mensaje de tar por stderr no debe abortar el script.
+            $anterior = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try { & $tar.Source -xf $zip -C $extraido 2>&1 | Out-Null; $hecho = ($LASTEXITCODE -eq 0) }
+            catch { $hecho = $false }
+            finally { $ErrorActionPreference = $anterior }
+        }
+        if (-not $hecho) {
+            Info 'Usando el descompresor de PowerShell (más lento)...'
+            Expand-Archive -LiteralPath $zip -DestinationPath $extraido -Force
+        }
+        $runemacs = Get-ChildItem -Path $extraido -Recurse -Filter 'runemacs.exe' | Select-Object -First 1
+        if (-not $runemacs) { throw 'El ZIP no contiene bin\runemacs.exe: ¿es un ZIP de Emacs para Windows?' }
+        $raiz = Split-Path (Split-Path $runemacs.FullName -Parent) -Parent
     }
-    if (-not $hecho) {
-        Info 'Usando el descompresor de PowerShell (más lento)...'
-        Expand-Archive -LiteralPath $zip -DestinationPath $extraido -Force
-    }
-    $runemacs = Get-ChildItem -Path $extraido -Recurse -Filter 'runemacs.exe' | Select-Object -First 1
-    if (-not $runemacs) { throw 'El ZIP no contiene bin\runemacs.exe: ¿es un ZIP de Emacs para Windows?' }
-    $raiz = Split-Path (Split-Path $runemacs.FullName -Parent) -Parent
-    $bin = Join-Path $raiz 'bin'
 
     # 2. plink
     Paso '3/4  plink.exe (PuTTY)'
-    $plinkDestino = Join-Path $bin 'plink.exe'
+    $plinkDestino = Join-Path $trabajo 'plink.exe'   # Se coloca cuando esté comprobado.
     if (Es-Url $Plink) {
         Info "Descargando $Plink"
         Descargar $Plink $plinkDestino
@@ -303,6 +338,7 @@ try {
     if ((Get-Item $plinkDestino).Length -lt 100KB -or $cabecera[0] -ne 0x4D -or $cabecera[1] -ne 0x5A) {
         throw 'Lo descargado como plink.exe no es un programa válido (¿un proxy ha devuelto una página web?).'
     }
+    Copy-Item -LiteralPath $plinkDestino -Destination (Join-Path $raiz 'bin') -Force
 
     # 3. Extensión y configuración
     Paso '4/4  Extensión «Sudo remoto» y configuración'
@@ -310,28 +346,30 @@ try {
     if (-not $EsWindows) { $siteLisp = Join-Path $raiz 'share/emacs/site-lisp' }
     New-Item -ItemType Directory -Force -Path $siteLisp | Out-Null
     $siteStart = Join-Path $siteLisp 'site-start.el'
-    if (Test-Path $siteStart) {
+    if (-not $alDia -and (Test-Path $siteStart)) {
         Move-Item -LiteralPath $siteStart -Destination (Join-Path $siteLisp 'site-start-original.el') -Force
         Info 'El site-start.el que traía Emacs se conserva como site-start-original.el.'
     }
-    Copy-Item -LiteralPath (Join-Path $Origen 'lisp\sudo-remoto.el') -Destination $siteLisp
-    Copy-Item -LiteralPath (Join-Path $Origen 'lisp\site-start.el') -Destination $siteLisp
+    Copy-Item -LiteralPath (Join-Path $Origen 'lisp\sudo-remoto.el') -Destination $siteLisp -Force
+    Copy-Item -LiteralPath (Join-Path $Origen 'lisp\site-start.el') -Destination $siteLisp -Force
     Set-Content -LiteralPath (Join-Path $raiz $Marca) -Value "Instalado por instalar.ps1 el $(Get-Date -Format s) desde $EmacsZip"
 
-    # 4. Colocar en su sitio. La instalación anterior se aparta y solo se borra
-    #    cuando la nueva ya está en su lugar: si algo falla, se restaura.
-    $anterior = $null
-    if (Test-Path -LiteralPath $Destino) {
-        $anterior = "$trabajo-anterior"
-        try { Move-Item -LiteralPath $Destino -Destination $anterior }
-        catch { $anterior = $null; throw "No se puede reemplazar $Destino (¿está abierto Emacs o alguno de sus archivos?). La instalación anterior sigue intacta." }
+    if (-not $alDia) {
+        # 4. Colocar en su sitio. La instalación anterior se aparta y solo se borra
+        #    cuando la nueva ya está en su lugar: si algo falla, se restaura.
+        $anterior = $null
+        if (Test-Path -LiteralPath $Destino) {
+            $anterior = "$trabajo-anterior"
+            try { Move-Item -LiteralPath $Destino -Destination $anterior }
+            catch { $anterior = $null; throw "No se puede reemplazar $Destino (¿está abierto Emacs o alguno de sus archivos?). La instalación anterior sigue intacta." }
+        }
+        try { Move-Item -LiteralPath $raiz -Destination $Destino }
+        catch {
+            if ($anterior) { Move-Item -LiteralPath $anterior -Destination $Destino }
+            throw
+        }
+        if ($anterior) { Remove-Item -LiteralPath $anterior -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    try { Move-Item -LiteralPath $raiz -Destination $Destino }
-    catch {
-        if ($anterior) { Move-Item -LiteralPath $anterior -Destination $Destino }
-        throw
-    }
-    if ($anterior) { Remove-Item -LiteralPath $anterior -Recurse -Force -ErrorAction SilentlyContinue }
 } finally {
     if (Test-Path $trabajo) { Remove-Item -LiteralPath $trabajo -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -356,11 +394,11 @@ if (-not $SinAccesos -and $EsWindows) {
 Write-Host ''
 Write-Host 'Listo.' -ForegroundColor Green
 Info "Emacs está en: $Destino"
-Info 'Ábrelo con el acceso directo «Emacs (Sudo remoto)» y pulsa Ctrl+C s,'
-Info 'o usa el menú «Sudo remoto > Conectar...».'
+Info 'Ábrelo cuando quieras con el acceso directo «Emacs (Sudo remoto)».'
 Info 'Para quitarlo: desinstalar.bat'
 
 if ($EsWindows -and -not $Forzar) {
-    $r = Read-Host '¿Abrir Emacs ahora? (S/N)'
-    if ($r -match '^[sSyY]') { Start-Process -FilePath $exe -WorkingDirectory $env:USERPROFILE }
+    Info 'Abriendo Emacs...'
+    Start-Process -FilePath $exe -WorkingDirectory $env:USERPROFILE
+    Start-Sleep -Seconds 3
 }

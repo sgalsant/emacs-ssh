@@ -1,74 +1,18 @@
 ﻿EMACS PORTABLE CON «SUDO REMOTO»
-================================
+Edita archivos de un servidor por SSH, como root si hace falta.
 
-Editar archivos de configuración de otra máquina por SSH, como root (sudo),
-desde un editor de Windows. Sin permisos de administrador y sin instalar nada
-ni en tu equipo ni en el servidor.
-
-
-INSTALAR
---------
-1. Descomprime todo el ZIP en cualquier carpeta (no lo ejecutes desde dentro).
-2. Doble clic en  instalar.bat
-   - Descarga GNU Emacs (versión ZIP) desde ftp.gnu.org y plink.exe (PuTTY)
-     desde la web oficial. Comprueba las sumas SHA-256 oficiales de ambos
-     para asegurarse de que las descargas no están dañadas ni alteradas.
-   - Lo deja todo en  %LOCALAPPDATA%\EmacsSudoRemoto
-   - Crea el acceso directo «Emacs (Sudo remoto)» en el Escritorio y en el
-     menú Inicio.
-
-Opciones (desde una consola, en esta carpeta):
-   instalar.bat -Destino E:\EmacsSudoRemoto     instalar en un USB u otra carpeta
-   instalar.bat -SinAccesos                     sin accesos directos
-   instalar.bat -EmacsZip C:\descargas\emacs-30.2.zip -Plink C:\descargas\plink.exe
-                                                sin Internet: usa archivos ya descargados
-
-Volver a ejecutar instalar.bat actualiza a la última versión (cierra Emacs antes).
-
+INSTALAR O ACTUALIZAR
+  Descomprime todo el ZIP en una carpeta y haz doble clic en instalar.bat.
+  No necesita permisos de administrador. Al terminar se abre Emacs.
 
 USAR
-----
-   Ctrl+C s    Diálogo de conexión: servidor, usuario, puerto y archivo.
-               Si el archivo es una carpeta, se muestra para elegir.
-   Ctrl+C S    Reabrir como root el archivo actual (conserva los cambios).
-   Ctrl+S      Guardar (se guarda directamente en el servidor)
-   Ctrl+F      Buscar
-   Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+Z   Copiar / cortar / pegar / deshacer
-
-En el diálogo: Tab cambia de campo, Espacio marca las casillas, Enter conecta y
-Esc cancela.
-
-Todo está también en el menú «Sudo remoto».
-
-Las contraseñas (SSH y sudo) se piden al conectar y no se guardan nunca.
-La última conexión y los favoritos se guardan en tu perfil:
-   %APPDATA%\.emacs.d\sudo-remoto.eld
-
-La primera vez que conectas con un servidor, plink muestra su huella y
-pregunta si confías en ella: compruébala y responde «y».
-
-Si te equivocas de contraseña o se queda colgado:
-   menú Sudo remoto > Cerrar conexiones, y vuelve a intentarlo.
-
+  1. Abre «Emacs (Sudo remoto)» y pulsa Conectar... (o Ctrl+O).
+  2. Rellena servidor, usuario y archivo, y pulsa Enter.
+  3. Escribe tu contraseña, edita y guarda con Ctrl+S.
+  La próxima vez, el archivo estará en la pantalla de inicio.
 
 DESINSTALAR
------------
-Doble clic en  desinstalar.bat  (borra la carpeta y los accesos directos;
-tus favoritos se conservan).
+  Doble clic en desinstalar.bat. Tus favoritos se conservan.
 
-
-CONTENIDO
----------
-   instalar.bat / instalar.ps1   instalador portable
-   desinstalar.bat               desinstalador
-   lisp\sudo-remoto.el           la extensión (sirve también en Linux y macOS)
-   lisp\site-start.el            configuración del Emacs portable
-
-
-POSIBLES PROBLEMAS
-------------------
-- «No se puede ejecutar scripts»: algunos equipos de empresa lo bloquean por
-  directiva; habla con informática.
-- El antivirus puede avisar la primera vez que se ejecuta plink.exe.
-- Detrás de un proxy corporativo se usan tus credenciales de Windows; si aun
-  así falla la descarga, baja los dos archivos a mano y usa -EmacsZip y -Plink.
+INSTRUCCIONES COMPLETAS
+  https://github.com/sgalsant/emacs-ssh

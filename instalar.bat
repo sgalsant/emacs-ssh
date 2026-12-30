@@ -8,5 +8,7 @@ if not exist "%~dp0instalar.ps1" (
   exit /b 1
 )
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalar.ps1" %*
+if not errorlevel 1 exit /b 0
 echo.
 pause
+exit /b 1

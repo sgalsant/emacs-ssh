@@ -3,19 +3,18 @@
 Emacs portable con «Sudo remoto»: edita desde Windows archivos de configuración de otra máquina por SSH, como root (sudo) si hace falta.
 
 - Sin permisos de administrador y sin instalar nada en el servidor.
-- Un diálogo pide servidor, usuario, puerto y archivo, y recuerda la última conexión.
-- Favoritos para los archivos que editas a menudo.
-- Las contraseñas se piden al conectar y no se guardan en disco.
+- Al abrirlo aparecen tus favoritos y los últimos archivos: un clic y a editar.
+- La contraseña se pide una vez al conectar (la misma se prueba con sudo) y no se guarda en disco.
+- Si algo falla, te dice el motivo y qué dato corregir.
 
 ## Instalar
 
 1. Descarga el proyecto con **Code → Download ZIP** y descomprímelo entero en cualquier carpeta (no lo ejecutes desde dentro del ZIP).
-2. Haz doble clic en **`instalar.bat`**, que:
-   - Descarga GNU Emacs (versión ZIP) desde ftp.gnu.org y `plink.exe` desde la web oficial de PuTTY, y comprueba sus sumas SHA-256.
-   - Lo deja todo en `%LOCALAPPDATA%\EmacsSudoRemoto`.
-   - Crea el acceso directo «Emacs (Sudo remoto)» en el Escritorio y en el menú Inicio.
+2. Haz doble clic en **`instalar.bat`**. Al terminar se abre Emacs.
 
-Para actualizar a la última versión, cierra Emacs y vuelve a ejecutar `instalar.bat`.
+El instalador descarga GNU Emacs (versión ZIP) de ftp.gnu.org y `plink.exe` de la web oficial de PuTTY, comprueba sus sumas SHA-256, lo deja todo en `%LOCALAPPDATA%\EmacsSudoRemoto` y crea el acceso directo «Emacs (Sudo remoto)» en el Escritorio y en el menú Inicio.
+
+Para actualizar, cierra Emacs, descarga de nuevo el proyecto y ejecuta `instalar.bat`. Si ya tienes el último Emacs, no lo vuelve a descargar.
 
 ### Opciones
 
@@ -34,21 +33,27 @@ instalar.bat -EmacsZip C:\descargas\emacs-31.1_1.zip -Plink C:\descargas\plink.e
 
 ## Usar
 
+1. Pulsa **Conectar…** (o `Ctrl+O`).
+2. Rellena servidor, usuario y archivo, y pulsa `Enter`. En «Servidor» también puedes pegar `ana@web01`, `web01:2222`, `ana@web01:/etc/hosts` o `ssh -p 2222 ana@web01`.
+3. Escribe tu contraseña. Edita y guarda con `Ctrl+S`: se guarda directamente en el servidor.
+
+Si en «Archivo» pones una carpeta, verás su contenido: un clic abre y `Retroceso` sube a la carpeta anterior.
+
+La primera vez que conectas con un servidor se muestra su huella y se pregunta si confías en él. Si más adelante la huella cambia, también te avisa.
+
 | Teclas | Acción |
 |---|---|
-| `Ctrl+C` y luego `s` | Abrir el diálogo de conexión |
-| `Ctrl+C` y luego `S` (mayúscula) | Reabrir como root el archivo actual, conservando los cambios |
-| `Ctrl+S` | Guardar directamente en el servidor |
-| `Ctrl+F` | Buscar |
-| `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+Z` | Copiar, cortar, pegar y deshacer |
+| `Ctrl+O` | Conectar |
+| `Ctrl+S` | Guardar en el servidor |
+| `Ctrl+W` | Cerrar el archivo |
+| `Ctrl+F` | Buscar; otra vez `Ctrl+F` o `F3`, siguiente |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+A` | Copiar, cortar, pegar y seleccionar todo |
+| `Ctrl+Z`, `Ctrl+Y` | Deshacer y rehacer |
+| `Ctrl+G` | Cancelar lo que esté preguntando |
 
-En el diálogo, `Tab` cambia de campo, `Espacio` marca las casillas, `Enter` conecta y `Esc` cancela. Si en «Archivo» pones una carpeta, se muestra su contenido para que elijas.
+El menú **Sudo remoto** tiene lo demás: volver al inicio, favoritos, ver la carpeta del archivo, reabrirlo como root sin perder los cambios y desconectar.
 
-Todo está también en el menú **Sudo remoto**.
-
-La primera vez que conectas con un servidor, plink muestra su huella y pregunta si confías en ella: compruébala y responde `y`.
-
-La última conexión y los favoritos se guardan en tu perfil, en `%APPDATA%\.emacs.d\sudo-remoto.eld`.
+Los favoritos y los recientes se guardan en tu perfil, en `%APPDATA%\.emacs.d\sudo-remoto.eld`. Tras una hora sin usarla, la conexión con sudo se cierra y se vuelve a pedir la contraseña.
 
 ## Desinstalar
 
@@ -56,7 +61,7 @@ Haz doble clic en **`desinstalar.bat`**. Borra la carpeta y los accesos directos
 
 ## Posibles problemas
 
-- **La contraseña falla o la conexión se queda colgada:** usa el menú *Sudo remoto → Cerrar conexiones* y vuelve a intentarlo.
+- **La conexión se queda colgada:** pulsa `Ctrl+G`, usa el menú *Sudo remoto → Desconectar* y vuelve a intentarlo.
 - **Windows no permite ejecutar scripts:** algunos equipos de empresa lo bloquean por directiva; habla con informática.
 - **El antivirus avisa** la primera vez que se ejecuta `plink.exe`: puede ocurrir con programas recién descargados.
 - **La descarga falla detrás de un proxy corporativo:** el instalador usa tus credenciales de Windows. Si aun así falla, baja los dos archivos a mano y usa `-EmacsZip` y `-Plink`.
@@ -71,7 +76,7 @@ Con Emacs 29 o posterior, copia `lisp/sudo-remoto.el` a una carpeta y añade a t
 (sudo-remoto-mode 1)
 ```
 
-Fuera de Windows se conecta con `ssh` en lugar de `plink`. Los atajos de estilo Windows (`Ctrl+S`, `Ctrl+F`, copiar y pegar) son de `lisp/site-start.el`, no de la extensión.
+Fuera de Windows se conecta con `ssh` en lugar de `plink`. La extensión añade el menú **Sudo remoto**, `C-c s` (conectar) y `C-c S` (reabrir como root); `M-x sudo-remoto-inicio` muestra la pantalla de inicio. Los atajos y menús de estilo Windows son de `lisp/site-start.el`.
 
 ## Contenido
 
@@ -81,4 +86,5 @@ Fuera de Windows se conecta con `ssh` en lugar de `plink`. Los atajos de estilo 
 | `desinstalar.bat` | Desinstalador |
 | `lisp/sudo-remoto.el` | La extensión |
 | `lisp/site-start.el` | Configuración del Emacs portable |
-| `LEEME.txt` | Estas instrucciones en texto plano, para leerlas en Windows sin conexión |
+| `pruebas/` | Pruebas automáticas; cada archivo explica cómo ejecutarlo |
+| `LEEME.txt` | Resumen para leer en Windows sin conexión |
