@@ -16,6 +16,10 @@ El instalador descarga GNU Emacs (versión ZIP) de ftp.gnu.org y `plink.exe` de 
 
 Para actualizar, cierra Emacs, descarga de nuevo el proyecto y ejecuta `instalar.bat`. Si ya tienes el último Emacs, no lo vuelve a descargar.
 
+### Con Emacs ya descargado
+
+Si dejas el ZIP de Emacs (por ejemplo, `emacs-31.1_1.zip`, de [ftp.gnu.org](https://ftp.gnu.org/gnu/emacs/windows/)) en la misma carpeta que `instalar.bat`, se usa ese en vez de descargarlo. Si hay varios, se usa el de versión más alta. Tiene que ser el ZIP completo: no valen los `-nodeps` ni el `-installer.exe`. `plink.exe` se descarga igualmente.
+
 ### Opciones
 
 Desde una consola, en la carpeta del proyecto:

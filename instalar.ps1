@@ -16,8 +16,9 @@
   Puede ser también un USB, por ejemplo E:\EmacsSudoRemoto.
 
 .PARAMETER EmacsZip
-  Ruta o URL de un ZIP de Emacs concreto. Si no se indica, se busca el más
-  reciente en ftp.gnu.org.
+  Ruta o URL de un ZIP de Emacs concreto. Si no se indica, se usa el que haya
+  junto a este instalador (por ejemplo, emacs-31.1_1.zip) y, si no hay
+  ninguno, se descarga el más reciente de ftp.gnu.org.
 
 .PARAMETER Plink
   Ruta o URL de plink.exe. Por defecto, la última versión oficial de 64 bits.
@@ -157,6 +158,31 @@ function Elegir-ZipEmacs([string]$Html) {
     return $null
 }
 
+# Nombre de un ZIP sin su carpeta ni el " (1)" que añaden los navegadores.
+function Nombre-Zip([string]$Ruta) {
+    return ($Ruta -replace '^.*[\\/]', '') -replace '\s*\(\d+\)(?=\.zip$)', ''
+}
+
+# ZIP de Emacs que haya junto al instalador; si hay varios, el de versión más alta.
+# No valen los -nodeps.zip (les faltan archivos) ni el instalador .exe (no es portable).
+function Buscar-ZipLocal([string]$Carpeta) {
+    $mejor = Get-ChildItem -LiteralPath $Carpeta -File -Filter 'emacs-*.zip' | ForEach-Object {
+        if ((Nombre-Zip $_.Name) -match '^emacs-(\d+)\.(\d+)(?:_(\d+))?(?:-UCRT64)?\.zip$') {
+            [pscustomobject]@{
+                Ruta    = $_.FullName
+                Version = [version]::new([int]$Matches[1], [int]$Matches[2], [int]('0' + $Matches[3]))
+            }
+        }
+    } | Sort-Object Version -Descending | Select-Object -First 1
+    if ($mejor) { return $mejor.Ruta }
+    $otro = Get-ChildItem -LiteralPath $Carpeta -File -Filter 'emacs-*' |
+        Where-Object { $_.Name -match '^emacs-\d.*(installer.*\.exe|no-?deps.*\.zip)$' } | Select-Object -First 1
+    if ($otro) {
+        Write-Host "    AVISO: $($otro.Name) no sirve aquí; hace falta el ZIP completo (emacs-VERSIÓN.zip). Se descargará." -ForegroundColor Yellow
+    }
+    return $null
+}
+
 # Busca en un listado de sumas la que corresponde a $Nombre ("<sha256>  [*]nombre").
 function Leer-Suma([string]$Texto, [string]$Nombre) {
     foreach ($linea in ($Texto -split "`r?`n")) {
@@ -276,18 +302,23 @@ try {
     # 1. Emacs
     Paso '1/4  Emacs para Windows (versión ZIP portable)'
     $zip = Join-Path $trabajo 'emacs.zip'
+    $junto = $false
+    if (-not $EmacsZip) {
+        $EmacsZip = Buscar-ZipLocal $Origen
+        $junto = [bool]$EmacsZip
+    }
     if (-not $EmacsZip) {
         Info "Buscando la versión más reciente en $EspejoGnu ..."
         $EmacsZip = Buscar-ZipEmacs $EspejoGnu
     }
     # Si ese Emacs ya está puesto, basta con renovar plink y la extensión.
     $archivoMarca = Join-Path $Destino $Marca
-    $alDia = -not $Forzar -and (Es-Url $EmacsZip) -and
+    $alDia = -not $Forzar -and ($junto -or (Es-Url $EmacsZip)) -and
         (Test-Path -LiteralPath (Join-Path (Join-Path $Destino 'bin') 'runemacs.exe')) -and
         (Test-Path -LiteralPath $archivoMarca) -and
-        ((Get-Content -LiteralPath $archivoMarca -Raw).Trim().EndsWith(" desde $EmacsZip"))
+        ((Nombre-Zip (Get-Content -LiteralPath $archivoMarca -Raw).Trim()) -eq (Nombre-Zip $EmacsZip))
     if ($alDia) {
-        Info 'Ya tienes la versión más reciente: solo se actualiza lo demás.'
+        Info "Ya tienes puesto $(Nombre-Zip $EmacsZip): solo se actualiza lo demás."
     } elseif (Es-Url $EmacsZip) {
         Info "Descargando $EmacsZip"
         Descargar $EmacsZip $zip
@@ -295,7 +326,19 @@ try {
         try { $suma = Buscar-SumaEmacs $EmacsZip } catch { }
         Comprobar-Suma $zip $suma 'Emacs'
     } else {
+        Info "Usando $EmacsZip"
         Copy-Item -LiteralPath $EmacsZip -Destination $zip
+        if ($junto) {
+            # Si hay Internet se compara con la suma oficial: detecta descargas a medias.
+            $nombre = Nombre-Zip $EmacsZip
+            $rama = [regex]::Match($nombre, '\d+').Value
+            $suma = $null
+            try { $suma = Buscar-SumaEmacs "$($EspejoGnu.TrimEnd('/'))/emacs-$rama/$nombre" } catch { }
+            if ($suma -and (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $suma) {
+                throw "$EmacsZip está dañado o no es el oficial (su SHA-256 no coincide). Bórralo para que se descargue de nuevo."
+            }
+            Comprobar-Suma $zip $suma 'Emacs'
+        }
     }
 
     if ($alDia) { $raiz = $Destino }

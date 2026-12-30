@@ -4,6 +4,7 @@ Edita archivos de un servidor por SSH, como root si hace falta.
 INSTALAR O ACTUALIZAR
   Descomprime todo el ZIP en una carpeta y haz doble clic en instalar.bat.
   No necesita permisos de administrador. Al terminar se abre Emacs.
+  Si en esa carpeta está el ZIP de Emacs (emacs-31.1_1.zip), no lo descarga.
 
 USAR
   1. Abre «Emacs (Sudo remoto)» y pulsa Conectar... (o Ctrl+O).
